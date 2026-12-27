@@ -8,12 +8,19 @@ const pending = (check) =>
     check.status,
   );
 
-export function requireWindowsJob(jobs) {
-  const windows = jobs.filter((job) =>
-    job.name.startsWith("validate (windows-latest,"),
-  );
-  assert.equal(windows.length, 1, "Expected one Windows CI job");
-  assert.equal(windows[0].conclusion, "success", "Windows CI must pass");
+const requiredJobs = [
+  { label: "Windows CI", prefix: "validate (windows-latest," },
+  { label: "Windows app test", prefix: "app (windows-latest," },
+];
+const matching = (jobs, { prefix }) =>
+  jobs.filter((job) => job.name.startsWith(prefix));
+
+export function requireWindowsJobs(jobs) {
+  for (const required of requiredJobs) {
+    const found = matching(jobs, required);
+    assert.equal(found.length, 1, `Expected one ${required.label} job`);
+    assert.equal(found[0].conclusion, "success", `${required.label} must pass`);
+  }
 }
 export async function waitForChecks(
   api,
@@ -66,43 +73,45 @@ export async function waitForChecks(
         waiting.push(`${workflow}: missing run on main for the tagged commit`);
         continue;
       }
-      let check = run;
+      let checks = [{ label: workflow, check: run }];
       let jobs;
-      const label = workflow === "ci.yml" ? "Windows CI" : workflow;
       if (workflow === "ci.yml") {
         remainingTime();
         jobs = (
           await api(`/actions/runs/${run.id}/jobs?filter=latest&per_page=100`)
         ).jobs;
-        const windows = jobs.filter((job) =>
-          job.name.startsWith("validate (windows-latest,"),
-        );
-        if (!windows.length && pending(run)) {
-          waiting.push(
-            `${workflow}: waiting for the Windows job (${run.status})`,
+        checks = [];
+        for (const required of requiredJobs) {
+          const { label } = required;
+          const found = matching(jobs, required);
+          if (!found.length && pending(run)) {
+            waiting.push(
+              `${workflow}: waiting for the ${label} job (${run.status})`,
+            );
+            continue;
+          }
+          assert.equal(found.length, 1, `Expected one ${label} job`);
+          checks.push({ label, check: found[0] });
+        }
+      }
+      for (const { label, check } of checks) {
+        if (pending(check)) {
+          assert.notEqual(
+            run.status,
+            "completed",
+            `${label} cannot be pending in a completed workflow`,
           );
+          waiting.push(`${label}: ${check.status} (${run.html_url})`);
           continue;
         }
-        assert.equal(windows.length, 1, "Expected one Windows CI job");
-        check = windows[0];
-      }
-      if (pending(check)) {
-        assert.notEqual(
-          run.status,
-          "completed",
-          `${label} cannot be pending in a completed workflow`,
-        );
-        waiting.push(`${label}: ${check.status} (${run.html_url})`);
-        continue;
-      }
-      assert.equal(check.status, "completed", `${label} must complete`);
-      if (jobs) requireWindowsJob(jobs);
-      else
+        assert.equal(check.status, "completed", `${label} must complete`);
         assert.equal(
           check.conclusion,
           "success",
-          `${workflow} must pass for the tagged commit`,
+          `${label} must pass for the tagged commit`,
         );
+      }
+      if (jobs && !waiting.length) requireWindowsJobs(jobs);
       verified.push(`Verified ${workflow}: ${run.html_url}`);
     }
     if (!waiting.length) {

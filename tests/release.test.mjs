@@ -12,7 +12,7 @@ import {
   validateSigning,
   repositoryIdentity,
 } from "../scripts/release-identity.mjs";
-import { requireWindowsJob } from "../scripts/release-checks.mjs";
+import { requireWindowsJobs } from "../scripts/release-checks.mjs";
 
 test("release requires exact synchronized version and production signing configuration", () => {
   const version = JSON.parse(readFileSync("package.json", "utf8")).version;
@@ -37,16 +37,23 @@ test("release requires exact synchronized version and production signing configu
   );
 });
 test("Windows gate ignores experimental platforms but rejects missing or failing Windows", () => {
-  requireWindowsJob([
-    { name: "validate (windows-latest, nsis)", conclusion: "success" },
-    { name: "validate (ubuntu-latest, deb)", conclusion: "failure" },
+  const validate = "validate (windows-latest, nsis)";
+  const app = "app (windows-latest, WebView2)";
+  const job = (name, conclusion = "success") => ({ name, conclusion });
+  requireWindowsJobs([
+    job(validate),
+    job(app),
+    job("validate (ubuntu-latest, deb)", "failure"),
   ]);
-  assert.throws(() => requireWindowsJob([]));
-  assert.throws(() =>
-    requireWindowsJob([
-      { name: "validate (windows-latest, nsis)", conclusion: "failure" },
-    ]),
-  );
+  for (const jobs of [
+    [],
+    [job(validate)],
+    [job(app)],
+    [job(validate, "failure"), job(app)],
+    [job(validate), job(app, "failure")],
+    [job(validate), job(app), job(app)],
+  ])
+    assert.throws(() => requireWindowsJobs(jobs));
 });
 test("beta metadata never overwrites stable manifest and checksums hash actual EXE bytes", async () => {
   assert.equal(manifestName("0.5.0-beta.1"), "latest-prerelease.json");

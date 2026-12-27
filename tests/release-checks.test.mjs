@@ -23,6 +23,8 @@ const windows = (overrides = {}) => ({
   conclusion: "success",
   ...overrides,
 });
+const app = (overrides = {}) =>
+  windows({ name: "app (windows-latest, WebView2)", ...overrides });
 const snapshot = (runs = {}, jobs = { 1: [windows()] }) => ({
   runs: {
     ...Object.fromEntries(workflows.map((name) => [name, [run(name)]])),
@@ -31,7 +33,10 @@ const snapshot = (runs = {}, jobs = { 1: [windows()] }) => ({
   jobs,
 });
 
-function harness(snapshots, { requestTime = () => 0, ...options } = {}) {
+function harness(
+  snapshots,
+  { requestTime = () => 0, appJobs = [app()], ...options } = {},
+) {
   let time = 0;
   const calls = [];
   const sleeps = [];
@@ -60,7 +65,7 @@ function harness(snapshots, { requestTime = () => 0, ...options } = {}) {
       per_page: "100",
     });
     assert.ok(Object.hasOwn(data.jobs, id), `Unexpected run jobs: ${id}`);
-    return { jobs: data.jobs[id] };
+    return { jobs: [...data.jobs[id], ...appJobs] };
   };
   return {
     calls,
@@ -337,4 +342,32 @@ test("Successful Windows CI permits experimental platform failures", async () =>
   ]);
   await gate.wait();
   assert.deepEqual(gate.sleeps, []);
+});
+
+test("Release checks require the real Windows app test", async (t) => {
+  for (const [name, appJobs, message] of [
+    ["missing", [], /Expected one Windows app test job/],
+    ["duplicate", [app(), app()], /Expected one Windows app test job/],
+    ["failed", [app({ conclusion: "failure" })], /app test must pass/],
+    ["skipped", [app({ conclusion: "skipped" })], /app test must pass/],
+  ]) {
+    await t.test(name, async () => {
+      const gate = harness([snapshot()], { appJobs });
+      await assert.rejects(gate.wait(), message);
+      assert.deepEqual(gate.sleeps, []);
+    });
+  }
+  const running = snapshot({
+    "ci.yml": [run("ci.yml", { status: "in_progress", conclusion: null })],
+  });
+  for (const [name, appJobs] of [
+    ["not created yet", []],
+    ["running", [app({ status: "in_progress", conclusion: null })]],
+  ]) {
+    await t.test(name, async () => {
+      const gate = harness([running], { appJobs, timeoutMs: 10 });
+      await assert.rejects(gate.wait(), /Timed out.*Windows app test/);
+      assert.deepEqual(gate.sleeps, [10]);
+    });
+  }
 });

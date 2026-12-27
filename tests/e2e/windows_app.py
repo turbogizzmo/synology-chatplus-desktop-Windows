@@ -170,11 +170,21 @@ class App:
         self.process = subprocess.Popen(
             [executable], stdout=self.log, stderr=subprocess.STDOUT
         )
-        self.main = wait(
-            lambda: next((w for w in self.windows() if self.size(w)[0] > 400), None),
-            60,
-            "the main window did not open",
-        )
+        try:
+            self.main = wait(
+                lambda: next((w for w in self.windows() if self.size(w)[0] > 400), None),
+                60,
+                "the main window did not open",
+            )
+        except BaseException:
+            screenshot("00-start")
+            self.stop()
+            raise
+
+    def stop(self):
+        self.process.kill()
+        self.process.wait(10)
+        self.log.close()
 
     def windows(self, visible=True):
         found = []
@@ -432,11 +442,11 @@ def main():
     except Exception as error:
         failed.append("start")
         print(f"FAIL  start: {error}", flush=True)
-        screenshot("00-start")
+        if app:
+            screenshot("00-start")
     finally:
         if app:
-            app.process.kill()
-            app.process.wait(10)
+            app.stop()
         for file in downloads().glob(PREFIX + "*"):
             file.unlink(missing_ok=True)
     if failed:
