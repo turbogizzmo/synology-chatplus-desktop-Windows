@@ -37,7 +37,7 @@ jobs:
   app:
     # Starts the real app with WebView2 and clicks through a synthetic chat page.
     # Its own identifier keeps this build's profile apart from an installed app.
-    # Named apart from "validate (windows-latest, …)", which the release gate counts.
+    # The release gate requires this job by the start of its name.
     name: app (windows-latest, WebView2)
     runs-on: windows-latest
     timeout-minutes: 30
