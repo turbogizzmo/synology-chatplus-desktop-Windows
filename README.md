@@ -65,7 +65,7 @@ with no Synology, Meta, Slack or Discord affiliation.
 ## Status and downloads
 
 **[Download ChatPlus Desktop for Windows](https://turbogizzmo.github.io/synology-chatplus-desktop-Windows/)**
-(version `0.11.0`, based on upstream `0.9.1` with fixes from upstream `1.0.2`). All versions are on the
+(version `0.11.1`, based on upstream `0.9.1` with fixes from upstream `1.0.2`). All versions are on the
 [Releases page](https://github.com/turbogizzmo/synology-chatplus-desktop-Windows/releases).
 Every pull request also builds a test installer you can download from its CI run
 (GitHub sign-in required).
