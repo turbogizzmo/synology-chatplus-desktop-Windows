@@ -19,6 +19,7 @@ import sys
 import threading
 import time
 import traceback
+import winreg
 from ctypes import wintypes
 from urllib.parse import parse_qs, urlsplit
 
@@ -326,6 +327,19 @@ def lifecycle(app, site):
     site.alive()
 
 
+def forget_login_items():
+    """A new Windows account has no Run key; the app must still start."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        print("SKIP  start without a Run key (would remove this account's login items)")
+        return
+    try:
+        winreg.DeleteKey(
+            winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run"
+        )
+    except FileNotFoundError:
+        pass
+
+
 def screenshot(name):
     script = (
         "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
@@ -398,6 +412,7 @@ def main():
     ]
     failed = []
     app = None
+    forget_login_items()
     try:
         app = App(executable, site)
         wait(lambda: site.seen["at"], 60, "the chat page did not load")
