@@ -8,6 +8,8 @@ All notable changes will be documented here. Versions follow Semantic Versioning
 
 - Links to your chat server that open in a new tab, including attachments, are no
   longer swallowed by a plugin before the app can handle them.
+- The app no longer fails to start on a Windows account that has no list of
+  start-at-login apps yet.
 
 ## 0.11.0
 
