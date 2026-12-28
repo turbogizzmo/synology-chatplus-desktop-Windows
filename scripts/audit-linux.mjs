@@ -1,8 +1,24 @@
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-// A Windows-beta exception, not approval to distribute Linux binaries.
+// Windows-beta exceptions, not approval to distribute Linux binaries.
 // Fail closed on every other advisory, version, tool error or malformed result.
+const reviewed = [
+  {
+    code: "unsound",
+    id: "RUSTSEC-2024-0429",
+    package: "glib",
+    version: "0.18.5",
+  },
+  {
+    // Fixed in zbus 6.9.0; the Tauri plugins still require zbus 5.
+    code: "vulnerability",
+    id: "RUSTSEC-2026-0724",
+    package: "zbus",
+    version: "5.19.0",
+  },
+];
+
 export function classifyLinux(output, status, windowsTree) {
   const rows = output.trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
   const summary = rows.find((r) => r.type === "summary")?.fields?.advisories;
@@ -10,19 +26,28 @@ export function classifyLinux(output, status, windowsTree) {
   if (!summary || summary.errors !== errors.length || ![0, 1].includes(status))
     throw new Error("Incomplete Linux audit; review tool output.");
   if (status === 0 && errors.length === 0) return "PASS";
-  if (status !== 1 || errors.length !== 1 || /\bglib v/.test(windowsTree))
-    throw new Error("Unreviewed or Windows-reachable Linux audit failure.");
-  const f = errors[0].fields;
-  if (
-    f.code !== "unsound" ||
-    f.advisory?.id !== "RUSTSEC-2024-0429" ||
-    f.advisory?.package !== "glib" ||
-    f.graphs?.length !== 1 ||
-    f.graphs[0].Krate?.name !== "glib" ||
-    f.graphs[0].Krate?.version !== "0.18.5"
-  )
-    throw new Error("Unreviewed Linux advisory; update dependency analysis.");
-  return "REQUIRES REVIEW: Linux glib 0.18.5 / RUSTSEC-2024-0429. Absent from Windows; Linux release blocked pending review/fix.";
+  if (status !== 1 || errors.length === 0)
+    throw new Error("Inconsistent Linux audit result.");
+  const found = errors.map(({ fields: f }) => {
+    const match = reviewed.find(
+      (known) =>
+        f.code === known.code &&
+        f.advisory?.id === known.id &&
+        f.advisory?.package === known.package &&
+        f.graphs?.length === 1 &&
+        f.graphs[0].Krate?.name === known.package &&
+        f.graphs[0].Krate?.version === known.version,
+    );
+    if (!match)
+      throw new Error("Unreviewed Linux advisory; update dependency analysis.");
+    if (new RegExp(`\\b${match.package} v`).test(windowsTree))
+      throw new Error(`${match.package} is reachable from Windows.`);
+    return match;
+  });
+  if (new Set(found).size !== found.length)
+    throw new Error("Duplicate Linux advisory; review tool output.");
+  const list = found.map((k) => `${k.package} ${k.version} / ${k.id}`);
+  return `REQUIRES REVIEW: Linux ${list.join(", ")}. Absent from Windows; Linux release blocked pending review/fix.`;
 }
 
 if (
