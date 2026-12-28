@@ -2,7 +2,7 @@
 
 All notable changes will be documented here. Versions follow Semantic Versioning.
 
-## Unreleased
+## 0.11.1
 
 ### Fixed
 
@@ -10,6 +10,10 @@ All notable changes will be documented here. Versions follow Semantic Versioning
   longer swallowed by a plugin before the app can handle them.
 - The app no longer fails to start on a Windows account that has no list of
   start-at-login apps yet.
+
+### Changed
+
+- Dependency updates for components flagged by the security audit.
 
 ## 0.11.0
 
