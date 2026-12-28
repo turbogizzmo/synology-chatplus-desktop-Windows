@@ -28,14 +28,14 @@ cross-language version constraints.
 ```sh
 npm run check:dependencies
 npm audit
-cargo audit --file src-tauri/Cargo.lock
+cargo audit --file src-tauri/Cargo.lock --ignore RUSTSEC-2026-0724
 cargo deny --manifest-path src-tauri/Cargo.toml --config deny.toml --locked check
 node scripts/audit-linux.mjs
 ```
 
 The default cargo-deny target is `x86_64-pc-windows-msvc`, including build and
 development dependencies. Vulnerabilities, unsoundness, yanked crates, unapproved
-licenses and unknown sources fail the gate. The advisory ignore list is empty.
+licenses and unknown sources fail the gate. Its advisory ignore list is empty.
 Direct unmaintained dependencies fail; transitive maintenance notices remain
 visible in the whole-lockfile audit and need dependency review.
 
@@ -46,11 +46,20 @@ See [licensing](LICENSING.md) for distribution requirements.
 
 ## Linux advisory boundary
 
-[audit-linux.mjs](../scripts/audit-linux.mjs) permits exactly one result to be
-reported as requiring Linux review without failing the Windows gate:
-`glib 0.18.5` / `RUSTSEC-2024-0429`, provided glib is absent from the Windows
-normal/build/development graph. A changed version, another advisory, malformed
-output or tool failure fails closed. This exception does not approve a Linux release.
+[audit-linux.mjs](../scripts/audit-linux.mjs) permits only these results to be
+reported as requiring Linux review without failing the Windows gate, provided the
+crate is absent from the Windows normal/build/development graph:
+
+- `glib 0.18.5` / `RUSTSEC-2024-0429`
+- `zbus 5.19.0` / `RUSTSEC-2026-0724`
+
+A changed version, another advisory, malformed output or tool failure fails closed.
+These exceptions do not approve a Linux release.
+
+The whole-lockfile `cargo audit` also ignores `RUSTSEC-2026-0724`. It is fixed in
+zbus 6.9.0, but the notification, opener and single-instance plugins still require
+zbus 5. The Windows cargo-deny check has no exception and fails if zbus becomes
+reachable. Remove both zbus exceptions once those plugins accept a fixed version.
 
 Before distributing Linux binaries, run the strict target check and resolve or
 explicitly review its findings:

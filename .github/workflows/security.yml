@@ -37,7 +37,8 @@ jobs:
       - name: RustSec advisories
         if: ${{ !cancelled() }}
         # Whole lockfile: vulnerabilities fail; informational warnings stay visible.
-        run: cargo audit --file src-tauri/Cargo.lock
+        # RUSTSEC-2026-0724 is zbus, Linux only. The next step still rejects it on Windows.
+        run: cargo audit --file src-tauri/Cargo.lock --ignore RUSTSEC-2026-0724
       - name: License, source and advisory policy
         if: ${{ !cancelled() }}
         run: cargo deny --manifest-path src-tauri/Cargo.toml --config deny.toml --locked check
