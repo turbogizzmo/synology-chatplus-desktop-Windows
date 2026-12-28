@@ -52,7 +52,8 @@ jobs:
       - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
       - run: cargo install cargo-audit --version 0.22.2 --locked
       - run: cargo install cargo-deny --version 0.20.2 --locked
-      - run: cargo audit --file src-tauri/Cargo.lock
+      # RUSTSEC-2026-0724 is zbus, Linux only. The next step still rejects it on Windows.
+      - run: cargo audit --file src-tauri/Cargo.lock --ignore RUSTSEC-2026-0724
       # Swiph3l: Only Windows is distributed; Linux/macOS remain experimental.
       - run: cargo deny --manifest-path src-tauri/Cargo.toml --config deny.toml --target x86_64-pc-windows-msvc --locked check
       - name: Build and sign updater packages
