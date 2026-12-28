@@ -414,6 +414,21 @@ fn load_preferences(
     Ok((settings, migrated))
 }
 
+#[cfg(windows)]
+const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+/// An unreadable start-at-login entry must not stop the app from starting.
+fn start_at_login_enabled(app: &AppHandle) -> bool {
+    // The autostart library opens this standard key but never creates it, and a new
+    // Windows account may not have one. Create it so saving the preference works too.
+    #[cfg(windows)]
+    let _ = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).create_subkey(RUN_KEY);
+    app.autolaunch().is_enabled().unwrap_or_else(|error| {
+        println!("autostart: could not read the preference ({error})");
+        false
+    })
+}
+
 pub fn load(app: &AppHandle) -> Result<Settings, Box<dyn std::error::Error>> {
     let existing_profile =
         tauri_plugin_store::resolve_store_path(app, "settings.json")?.try_exists()?;
@@ -437,7 +452,7 @@ pub fn load(app: &AppHandle) -> Result<Settings, Box<dyn std::error::Error>> {
             settings.migrate_services()?;
         }
     }
-    settings.autostart = app.autolaunch().is_enabled()?;
+    settings.autostart = start_at_login_enabled(app);
     if settings.autostart {
         #[cfg(all(windows, not(feature = "notification-diagnostics")))]
         if let Err(error) = reconcile_windows_autostart(app, false) {
@@ -509,7 +524,6 @@ fn reconcile_windows_autostart(app: &AppHandle, enforce_enabled: bool) -> Result
         RegKey, RegValue,
     };
 
-    const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     const STARTUP_APPROVED_KEY: &str =
         "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
     const STARTUP_ENABLED_BYTES: [u8; 12] = [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { requireWindowsJob } from "../scripts/release-checks.mjs";
+import { requireWindowsJobs } from "../scripts/release-checks.mjs";
 
 const workflowNames = ["ci", "codeql", "security", "release"];
 const workflows = Object.fromEntries(
@@ -65,7 +65,7 @@ test("frontend Node 24 coverage preserves the single Windows release gate withou
       conclusion: "success",
     }),
   );
-  requireWindowsJob(jobs);
+  requireWindowsJobs(jobs);
   const frontend = workflows.ci.split(/^  frontend-node24:\s*$/m)[1];
   assert.ok(frontend);
   assert.match(frontend, /^    runs-on: ubuntu-latest\s*$/m);

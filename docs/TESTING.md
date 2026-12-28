@@ -33,6 +33,25 @@ supported Node major. Security workflows cover npm, Rust advisories,
 licenses/sources, secrets and static analysis. Follow
 [DEPENDENCY_POLICY.md](DEPENDENCY_POLICY.md) when reviewing findings.
 
+## Real app test
+
+The `app (windows-latest, WebView2)` CI job starts a debug build of the real app and
+clicks through a synthetic chat page. It covers startup, attachment links and Save
+As, the external-link prompt, and resizing, minimizing and restoring. When it fails,
+its `windows-app-test` artifact holds screenshots and the app's output.
+
+To run it on Windows, build with a separate identifier so your own profile is not
+used, then leave the mouse alone until it finishes. In PowerShell:
+
+```powershell
+npm run build
+$env:TAURI_CONFIG = '{"identifier":"io.github.turbogizzmo.chatplus-desktop-windows.e2e"}'
+cargo build --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+python tests/e2e/windows_app.py src-tauri/target/debug/chatplus-desktop.exe
+```
+
+It does not cover real accounts, notification appearance, the installer or updates.
+
 ## Focused regression checks
 
 Examples:
